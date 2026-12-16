@@ -1,0 +1,14 @@
+# Ten equal circles. Four of radius 0.21 fit in a unit square (the largest
+# radius for four is 0.25), five do not (0.2071): the optimum is 3 bins.
+# The area alone would allow 7 circles per bin, hence 2 bins.
+1.0
+0.21
+0.21
+0.21
+0.21
+0.21
+0.21
+0.21
+0.21
+0.21
+0.21

@@ -1,0 +1,13 @@
+# Ten equal circles. Five of radius 0.207 fit in a unit square (the largest
+# radius for five is 0.2071), six do not (0.1877): the optimum is 2 bins.
+1.0
+0.207
+0.207
+0.207
+0.207
+0.207
+0.207
+0.207
+0.207
+0.207
+0.207
