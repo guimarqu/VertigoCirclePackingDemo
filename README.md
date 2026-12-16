@@ -25,8 +25,8 @@ K = identical(:bins, nb_circles)
 @objective(model, Min, sum(y[k] for k in K))
 ```
 
-The model holds the area only. `CirclePricer` replaces the subproblem and adds
-the geometry.
+The model holds the area only. `set_pricer!` replaces the subproblem by
+`price_bin`, which adds the geometry.
 
 ## The pricer
 
@@ -40,8 +40,8 @@ the geometry.
 | `undecided` | neither, within the limits | looks for another column, but leaves the set in the dual bound |
 
 Ipopt is a local solver: finding nothing proves nothing. This is why
-`undecided` exists, and why the pricer returns two values, `primal_bound` and
-`dual_bound`. The dual bound stays valid whatever Ipopt misses.
+`undecided` exists, and why the pricer returns a bound next to its solution.
+The bound stays valid whatever Ipopt misses.
 
 ## Run
 

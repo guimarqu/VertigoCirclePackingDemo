@@ -6,8 +6,6 @@ import MathOptInterface as MOI
 include("packing.jl")
 include("svg.jl")
 
-const CG = Vertigo.ColGen
-
 # ── Instance ──────────────────────────────────────────────────────────────────
 
 struct CirclePackingInstance
@@ -36,9 +34,8 @@ end
 """
     CirclePricer
 
-Stands in for the MOI model of the pricing subproblem. Vertigo writes the
-reduced costs into `cost`. Pricing chooses the circles with a MIP, `selection`,
-and places them with `pack_circles`.
+Prices a bin in place of the MOI model of the subproblem. It chooses the
+circles with a MIP, `selection`, and places them with `pack_circles`.
 
 The positions stay here. Vertigo only sees which circles are in the bin, so
 every variable it knows is binary.
@@ -46,23 +43,20 @@ every variable it knows is binary.
 struct CirclePricer
     inst::CirclePackingInstance
     circle_vars::Vector{MOI.VariableIndex}   # circle_vars[i]: is circle i in the bin?
-    bin_var::MOI.VariableIndex               # is the bin open?
-    cost::Dict{MOI.VariableIndex,Float64}
     selection::Model
     undecided_cuts::Vector{ConstraintRef}
     results::Dict{Vector{Float64},PackingResult}   # by radii, in decreasing order
 end
 
-function CirclePricer(inst, circle_vars, bin_var)
+function CirclePricer(inst, circle_vars)
     circles = eachindex(inst.radii)
     selection = Model(HiGHS.Optimizer)
     set_silent(selection)
     set_attribute(selection, "mip_rel_gap", 0.0)
     @variable(selection, z[circles], Bin)
     @constraint(selection, sum(π * inst.radii[i]^2 * z[i] for i in circles) <= inst.side^2)
-    cost = Dict(v => 0.0 for v in [circle_vars; bin_var])
     return CirclePricer(
-        inst, circle_vars, bin_var, cost, selection, ConstraintRef[],
+        inst, circle_vars, selection, ConstraintRef[],
         Dict{Vector{Float64},PackingResult}()
     )
 end
@@ -85,20 +79,19 @@ function forbid!(p::CirclePricer, circles)
 end
 
 """
-    price!(pricer) -> (circles, value, bound)
+    price!(pricer, costs) -> (circles, bound)
 
-Return the circles of the best bin found, its value, and a lower bound on the
-value of every bin.
+Return the circles of the best bin found and a lower bound on the value of
+every bin. `costs` holds the reduced cost of each circle, then the one of the
+bin.
 
 A set proved impossible is forbidden for good. An undecided set is forbidden
 only while looking for a column: the bound is read before, so it stays valid
 if that set does fit.
 """
-function price!(p::CirclePricer)
+function price!(p::CirclePricer, costs)
     z = p.selection[:z]
-    bin_cost = p.cost[p.bin_var]
-    @objective(p.selection, Min,
-        bin_cost + sum(p.cost[p.circle_vars[i]] * z[i] for i in eachindex(z)))
+    @objective(p.selection, Min, costs[end] + sum(costs[i] * z[i] for i in eachindex(z)))
     bound = nothing
     while true
         optimize!(p.selection)
@@ -113,38 +106,25 @@ function price!(p::CirclePricer)
             bound = something(bound, relaxed)
             push!(p.undecided_cuts, forbid!(p, circles))
         else
-            best = objective_value(p.selection)
             delete.(p.selection, p.undecided_cuts)
             empty!(p.undecided_cuts)
-            return circles, best, something(bound, relaxed)
+            return circles, something(bound, relaxed)
         end
     end
 end
 
-function MOI.modify(
-    p::CirclePricer, ::MOI.ObjectiveFunction{MOI.ScalarAffineFunction{Float64}},
-    change::MOI.ScalarCoefficientChange{Float64}
-)
-    p.cost[change.variable] = change.new_coefficient
-    return nothing
-end
+"""
+    price_bin(pricer, query) -> OracleAnswer
 
-function CG.get_pricing_subprob_optimizer(::CG.ExactStage, sp::CG.PricingSubproblem{<:CirclePricer})
-    return CG.moi_pricing_sp(sp)
-end
-
-function CG.optimize_pricing_problem!(
-    ::CG.ColGenWorkspace, sp_id, ::CG.PricingSubproblem, p::CirclePricer,
-    _mast_dual_sol, _stab_changes_mast_dual_sol
-)
-    circles, best, bound = price!(p)
-    columns = CG.PricingPrimalSolution[]
+Price one bin. The variables are the circles, then `y`.
+"""
+function price_bin(p::CirclePricer, query::OracleQuery)
+    circles, bound = price!(p, query.costs)
+    solutions = Vector{Float64}[]
     if !isempty(circles)
-        entries = [(v, 1.0) for v in [p.circle_vars[circles]; p.bin_var]]
-        solution = Vertigo.Reformulation._SpSolution(sp_id, best, entries)
-        push!(columns, CG.PricingPrimalSolution(sp_id, solution))
+        push!(solutions, [[Float64(i in circles) for i in eachindex(p.inst.radii)]; 1.0])
     end
-    return CG.PricingSolution(false, false, best, bound, columns)
+    return OracleAnswer(solutions, bound)
 end
 
 # ── Model ─────────────────────────────────────────────────────────────────────
@@ -168,7 +148,7 @@ function build_model(inst::CirclePackingInstance)
     @constraint(model, cover[i in circles], sum(x[k, i] for k in K) >= 1)
     @objective(model, Min, sum(y[k] for k in K))
 
-    decomp, sp_map = @dantzig_wolfe model begin
+    decomp, _ = @dantzig_wolfe model begin
         x[k, _] => subproblem(k)
         y[k] => setup(k)
         area[k] => subproblem(k)
@@ -176,8 +156,8 @@ function build_model(inst::CirclePackingInstance)
     end
 
     sp_var(v) = Vertigo.Reformulation.mapped_subproblem_var(decomp, v)[2]
-    pricer = CirclePricer(inst, [sp_var(x[K, i]) for i in circles], sp_var(y[K]))
-    sp_models(decomp)[sp_map[K]] = pricer
+    pricer = CirclePricer(inst, [sp_var(x[K, i]) for i in circles])
+    set_pricer!(query -> price_bin(pricer, query), decomp, [[x[K, i] for i in circles]; y[K]])
     return decomp, pricer
 end
 
