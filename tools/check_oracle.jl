@@ -5,7 +5,7 @@
 # packed.
 #
 #   julia --project=. tools/check_oracle.jl
-include("../packing.jl")
+include("../geometry/packing.jl")
 
 const BEST_RADIUS = [
     2 => 0.292893, 3 => 0.254333, 4 => 0.250000, 5 => 0.207106,

@@ -31,7 +31,7 @@ The model holds the area only. `set_pricer!` replaces the subproblem by
 ## The pricer
 
 1. A HiGHS MIP chooses the circles of best reduced cost, within the area.
-2. `pack_circles` (`packing.jl`) tries to place them. It has three answers:
+2. `pack_circles` (`geometry/packing.jl`) tries to place them. It has three answers:
 
 | Answer | How it is obtained | What pricing does |
 |---|---|---|
@@ -50,8 +50,8 @@ Requires Julia 1.11 or later, and a checkout of Vertigo.jl in `../Vertigo`, on
 
 ```sh
 julia --project=. -e 'using Pkg; Pkg.instantiate()'
-julia --project=. circlepacking.jl instances/equal_4_per_bin.txt
-julia --project=. circlepacking.jl instances/mixed_20.txt --svg mixed_20.svg --log
+julia --project=. run.jl instances/example.txt
+julia --project=. run.jl instances/mixed_20.txt --svg mixed_20.svg --log
 ```
 
 An instance is the side of the bins, then one radius per line.
@@ -63,7 +63,7 @@ Apple M3 Pro, Julia 1.12, Vertigo.jl 8945b4a.
 | Instance | Circles | Root LP | Bins | Optimal | Time |
 |---|---|---|---|---|---|
 | `equal_5_per_bin` | 10 | 2.0 | 2 | proved | 6 s |
-| `equal_4_per_bin` | 10 | 2.5 | 3 | proved | 7 s |
+| `example` | 10 | 2.5 | 3 | proved | 7 s |
 | `mixed_20` | 20 | 6.0 | 6 | proved | 59 s |
 
 The first two optima are also known by hand, see the comments in the files.
