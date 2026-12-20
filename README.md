@@ -189,3 +189,10 @@ oracle leaves many sets undecided, so the lower bound stays at the area bound.
 | The solution is read through internal functions | There is no public way to read the content of each copy of a bin | [#155](https://github.com/guimarqu/Vertigo.jl/issues/155) |
 | Proofs get hard with many circles per bin | Nine equal circles are already `undecided` 5% above the best radius. The bound is then weaker, but still valid | a limit of this demo |
 | The proofs use floating-point numbers | With a safety margin of 1e-9 of the side, not interval arithmetic | a limit of this demo |
+
+## License
+
+MIT, see [LICENSE](LICENSE).
+
+The radii, sides and numbers of bins in `instances/cbpp_fixed/` come from published work that states
+no licence, see "Instances and best known solutions". They are not covered.
