@@ -1,4 +1,4 @@
-instance,set,bks,optimal,lb,objective_convention,source,source_url,retrieved_on
+instance,set,value,proved,bound,objective_convention,source,source_url,retrieved_on
 fixed_08,cbpp_fixed,5,false,4,number of bins (min),"He, Tole, Ni, Yuan, Liao 2020, arXiv:2001.07709v1, Table 2, row ALNS",https://arxiv.org/abs/2001.07709,2026-12-20
 fixed_09,cbpp_fixed,5,false,4,number of bins (min),"He, Tole, Ni, Yuan, Liao 2020, arXiv:2001.07709v1, Table 2, row ALNS",https://arxiv.org/abs/2001.07709,2026-12-20
 fixed_10,cbpp_fixed,6,false,5,number of bins (min),"He, Tole, Ni, Yuan, Liao 2020, arXiv:2001.07709v1, Table 2, row ALNS",https://arxiv.org/abs/2001.07709,2026-12-20

@@ -1,5 +1,4 @@
 using JuMP
-using Vertigo
 
 """
 One instance: pack every circle into as few identical square bins as possible.
@@ -13,16 +12,23 @@ end
 """
     build_model(inst) -> Model
 
-The compact model, written for one representative bin. It only knows the area of the circles:
-the pricer (pricers/circle_bin.jl) also decides whether they fit in the square.
+The complete model, without a solver: which circles go in each bin, and where. It is not convex.
 """
 function build_model(inst)
+    model = build_area_model(inst)
+    add_positions!(model, inst)
+    return model
+end
+
+"""
+    build_area_model(inst; K = eachindex(inst.r)) -> Model
+
+The model without the positions: it only knows the area of the circles, so it is a relaxation.
+`K` is the set of bins; by default, one per circle, which is always enough.
+"""
+function build_area_model(inst; K = eachindex(inst.r))
     (; L, r) = inst
     I = eachindex(r)
-    # K has a single element k, which stands for up to |I| identical bins: in the master, a sum
-    # over K is a sum over every bin used. JuMP only sees one bin, so `optimize!(model)` does
-    # not solve the problem.
-    K = identical(:bins, length(I))
 
     model = Model()
     @variable(model, x[k in K, i in I], Bin)    # x[k, i] = 1 if circle i is in bin k
@@ -36,18 +42,17 @@ function build_model(inst)
     return model
 end
 
-"""
-    decompose(model) -> DWReformulation
-
-One subproblem, the content of a bin; the master covers the circles.
-"""
-function decompose(model)
-    decomposition, _ = @dantzig_wolfe model begin
-        x[k, _] => subproblem(k)
-        # y is the setup variable: a column counts as one bin when its y is 1.
-        y[k] => setup(k)
-        area[k] => subproblem(k)
-        cover[_] => master()
-    end
-    return decomposition
+"Add the center of each circle to the area model: inside the square, and without overlap."
+function add_positions!(model, inst)
+    (; L, r) = inst
+    x = model[:x]
+    K, I = axes(x)
+    # Center (u[i], v[i]) of circle i, the origin being a corner of its bin.
+    @variable(model, r[i] <= u[i in I] <= L - r[i])
+    @variable(model, r[i] <= v[i in I] <= L - r[i])
+    # Two circles of the same bin do not overlap: the square of their distance, divided by
+    # (r[i] + r[j])^2, is at least 1. The right side is 0 or less if one of them is elsewhere.
+    @constraint(model, apart[k in K, i in I, j in I; i < j],
+        ((u[i] - u[j])^2 + (v[i] - v[j])^2) / (r[i] + r[j])^2 >= x[k, i] + x[k, j] - 1)
+    return model
 end

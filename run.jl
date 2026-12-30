@@ -4,12 +4,15 @@
 using HiGHS
 using JuMP
 using Vertigo
+# Public names that recent versions of Vertigo no longer export.
+using Vertigo: BranchCutPriceWorkspace, run_branch_and_price
 # Internal functions of Vertigo, which has no public way to read the columns of an integer
 # solution of identical subproblems yet (Vertigo.jl#155).
 using Vertigo.Branching: bp_pool
 using Vertigo.Reformulation: mapped_original_var
 
 include("model.jl")
+include("decomposition.jl")
 include("geometry/packing.jl")
 include("pricers/circle_bin.jl")
 include("tools/read_instance.jl")
@@ -47,7 +50,7 @@ after `time_limit` seconds.
 """
 function solve(inst; time_limit = Inf, log = false)
     start = time()
-    model = build_model(inst)
+    model = build_area_model(inst; K = identical_bins(inst))
     set_optimizer(model, HiGHS.Optimizer)
     set_silent(model)
     set_attribute(model, "threads", 1)
@@ -63,13 +66,11 @@ function solve(inst; time_limit = Inf, log = false)
         return answer
     end
 
-    # Guard against false proofs. Vertigo closes a node whose columns are integral, or that has
-    # no column, even if the pricing bound is weaker: its status and its bound are wrong when
-    # the oracle leaves sets undecided (ISSUES_DRAFT.md, Vertigo.jl#176). A time limit inside
-    # column generation has the same effect. So:
-    # - the dual bound is the one of the pricer, never the one of Vertigo;
-    # - the pricer holds the deadline, and column generation ends normally after it;
-    # - the search stops at the root. Vertigo could only branch on the number of bins, which
+    # - The dual bound is the one of the pricer: it is tighter than the one of Vertigo when the
+    #   oracle leaves sets undecided (see `raise_bins_bound!`).
+    # - The pricer holds the deadline: past it, it returns sets that it already packed, so
+    #   column generation ends with a master LP that has a solution.
+    # - The search stops at the root. Vertigo could only branch on the number of bins, which
     #   the rounding of the bound already does.
     config = BranchCutPriceConfig(
         node_limit = 1, cg_log_level = log ? 1 : 0, rmp_time_ratio = Inf,

@@ -1,5 +1,5 @@
 # Compare the placement oracle with the largest radius for which n equal circles fit in the
-# unit square, as published on Packomania (set `csq` of instances/bks.csv). Just below that
+# unit square, as published on Packomania (set `csq` of benchmark/bks.csv). Just below that
 # radius the circles must be packed, and the proof must not call them impossible. Above it,
 # they must never be packed when the radius is proved optimal.
 #

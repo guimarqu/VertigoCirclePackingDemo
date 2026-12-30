@@ -20,7 +20,7 @@ function give_up!(pricer, radii)
     push!(pricer.hard_sets, radii)
 end
 
-@testset "README example and values of the first version" begin
+@testset "example and values of the first version" begin
     for (name, root_lp, nb_bins) in [("example", 2.5, 3), ("equal_5_per_bin", 2.0, 2), ("mixed_20", 6.0, 6)]
         inst = read_instance(path(name))
         result = solve(inst)
