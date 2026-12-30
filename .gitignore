@@ -4,3 +4,4 @@ Manifest.toml
 !docs/*.svg
 scratch/
 results/
+!benchmark/reference/Manifest.toml

@@ -4,12 +4,15 @@
 using HiGHS
 using JuMP
 using Vertigo
+# Public names that recent versions of Vertigo no longer export.
+using Vertigo: BranchCutPriceWorkspace, run_branch_and_price
 # Internal functions of Vertigo, which has no public way to read the columns of an integer
 # solution of identical subproblems yet (Vertigo.jl#155).
 using Vertigo.Branching: bp_pool
 using Vertigo.Reformulation: mapped_original_var
 
 include("model.jl")
+include("decomposition.jl")
 include("geometry/packing.jl")
 include("pricers/circle_bin.jl")
 include("tools/read_instance.jl")
@@ -47,7 +50,7 @@ after `time_limit` seconds.
 """
 function solve(inst; time_limit = Inf, log = false)
     start = time()
-    model = build_model(inst)
+    model = build_area_model(inst; K = identical_bins(inst))
     set_optimizer(model, HiGHS.Optimizer)
     set_silent(model)
     set_attribute(model, "threads", 1)
