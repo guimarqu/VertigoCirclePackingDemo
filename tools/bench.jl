@@ -20,7 +20,7 @@ const DEFAULT_TIME_LIMIT = Dict("quick" => 120.0, "full" => 1800.0)
 const COLUMNS = [
     :instance, :n, :m, :status, :time_s, :root_lp, :root_time_s, :dual_bound, :primal_bound,
     :bks, :bks_optimal, :gap_pct, :gap_to_bks_pct, :nodes, :packed, :impossible, :undecided,
-    :vertigo_commit, :julia_version, :cpu
+    :vertigo_version, :julia_version, :cpu
 ]
 
 function parse_bench_args(args)
@@ -37,10 +37,19 @@ function parse_bench_args(args)
     return set, time_limit
 end
 
+# The version of Vertigo that runs, with its commit when it is a local checkout.
+function vertigo_version()
+    version, folder = string(pkgversion(Vertigo)), pkgdir(Vertigo)
+    if ispath(joinpath(folder, ".git"))
+        commit = readchomp(`git -C $folder describe --always --dirty --exclude "*"`)
+        return "$version+$commit"
+    end
+    return version
+end
+
 function environment()
-    vertigo = pkgdir(Vertigo)
     return (
-        vertigo_commit = readchomp(`git -C $vertigo rev-parse --short HEAD`),
+        vertigo_version = vertigo_version(),
         julia_version = string(VERSION), cpu = cpu_name()
     )
 end
