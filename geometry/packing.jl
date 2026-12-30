@@ -22,15 +22,16 @@ const NB_STARTS = 30
 const QUICK_BOXES = 1_000
 const MAX_BOXES = 200_000
 const SCALE_TOL = 1e-8      # accepted shrinking of the radii, relative
-const PROOF_MARGIN = 1e-9   # keeps the proof safe from rounding errors
+const PROOF_MARGIN = 1e-9   # keeps the proof safe from rounding errors, relative to the side
 
 """
-    pack_circles(radii, side) -> PackingResult
+    pack_circles(radii, side; max_boxes = MAX_BOXES) -> PackingResult
 
 Decide whether circles of the given `radii` fit, without overlap, in a square
-of side `side`.
+of side `side`. With fewer `max_boxes`, the answer is faster and more often
+`undecided`.
 """
-function pack_circles(radii, side)
+function pack_circles(radii, side; max_boxes = MAX_BOXES)
     # Most impossible sets have a short proof, cheaper than the starts of Ipopt.
     if sum(r -> π * r^2, radii) > side^2 || is_proved_impossible(radii, side, QUICK_BOXES)
         return PackingResult(impossible, [])
@@ -38,7 +39,7 @@ function pack_circles(radii, side)
     centers = find_placement(radii, side)
     if centers !== nothing
         return PackingResult(packed, centers)
-    elseif is_proved_impossible(radii, side, MAX_BOXES)
+    elseif max_boxes > QUICK_BOXES && is_proved_impossible(radii, side, max_boxes)
         return PackingResult(impossible, [])
     end
     return PackingResult(undecided, [])
@@ -47,13 +48,13 @@ end
 # ── Finding a placement ───────────────────────────────────────────────────────
 
 """
-    find_placement(radii, side) -> centers or nothing
+    find_placement(radii, side; nb_starts = NB_STARTS) -> centers or nothing
 
 Maximise the factor `t` by which all the radii can be scaled, with Ipopt. The
 circles fit when `t >= 1`. The problem is not convex: Ipopt returns a local
 optimum, hence the starting points, drawn with a fixed seed.
 """
-function find_placement(radii, side)
+function find_placement(radii, side; nb_starts = NB_STARTS)
     n = length(radii)
     model = Model(Ipopt.Optimizer)
     set_silent(model)
@@ -70,7 +71,7 @@ function find_placement(radii, side)
     @objective(model, Max, t)
 
     rng = Xoshiro(1)
-    for _ in 1:NB_STARTS
+    for _ in 1:nb_starts
         set_start_value.(x, side .* rand(rng, n))
         set_start_value.(y, side .* rand(rng, n))
         set_start_value(t, 0.1)
@@ -108,12 +109,13 @@ function is_proved_impossible(radii, side, max_boxes)
     # Mirroring the square puts the center of the first circle in its lower
     # left quarter.
     boxes[1] = Box(radii[1], side / 2, radii[1], side / 2)
+    margin = PROOF_MARGIN * side
     stack = [boxes]
     explored = 0
     while !isempty(stack)
         explored += 1
         boxes = pop!(stack)
-        if shrink!(boxes, radii)
+        if shrink!(boxes, radii, margin)
             k = argmax(width.(boxes))
             if explored >= max_boxes || width(boxes[k]) < 1e-6 * side
                 return false
@@ -138,15 +140,15 @@ function halves(b::Box)
 end
 
 # Cut from each box the places too close to every point of another box, until
-# nothing moves much. Returns false when a box becomes empty.
-function shrink!(boxes, radii)
+# nothing moves much. `margin` is taken off each distance. Returns false when a box becomes empty.
+function shrink!(boxes, radii, margin)
     moved = true
     while moved
         moved = false
         for i in eachindex(boxes), j in eachindex(boxes)
             if i != j
                 old = boxes[i]
-                new = cut_forbidden(old, boxes[j], radii[i] + radii[j] - PROOF_MARGIN)
+                new = cut_forbidden(old, boxes[j], radii[i] + radii[j] - margin)
                 if i > 1 && radii[i] == radii[i-1]
                     # Equal circles are interchangeable: number them from left to right.
                     new = Box(max(new.xlo, boxes[i-1].xlo), new.xhi, new.ylo, new.yhi)
